@@ -5,6 +5,7 @@ mod entry;
 mod fs;
 mod history;
 mod kind;
+mod naming;
 pub mod settings;
 mod tree;
 mod view;

@@ -673,6 +673,7 @@ impl App {
                 // Only the look changes here; SaveSettings comes on release.
                 self.settings.opacity = rustle_core::clamp_opacity(value);
             }
+            #[cfg(not(windows))]
             Message::SetBlur(on) => {
                 self.settings.blur = on;
                 return self.save_settings();

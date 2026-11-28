@@ -111,6 +111,10 @@ pub enum Message {
     SetTheme(ThemeChoice),
     /// Sent while dragging the slider. Changes the look but doesn't save yet.
     SetOpacity(f32),
+    /// Not on Windows: blur isn't supported there, so the settings page has
+    /// no blur toggle, and nothing would ever send this (a compile error
+    /// with `-D warnings`, caught by the Windows CI job).
+    #[cfg(not(windows))]
     SetBlur(bool),
     SetShowHidden(bool),
     ToggleHidden,
