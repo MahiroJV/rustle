@@ -15,6 +15,7 @@ pub use entry::{Entry, SortKey, format_size, sort_entries, sort_entries_by};
 pub use fs::{FileSystem, FsError};
 pub use history::History;
 pub use kind::{FileKind, extension, file_kind};
+pub use naming::unique_name;
 pub use settings::{Settings, ThemeChoice, clamp_opacity};
 pub use tree::expand_chain;
 pub use view::{IconSize, Layout, ViewSettings};

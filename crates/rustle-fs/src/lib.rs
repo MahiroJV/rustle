@@ -43,6 +43,18 @@ impl FileSystem for LocalFs {
         // Detached so closing rustle doesn't take the opened app with it.
         open::that_detached(path).map_err(|e| map_err(e, path))
     }
+
+    fn create_dir(&self, parent: &Path, name: &str) -> Result<PathBuf, FsError> {
+        if name.is_empty() || name.contains('/') {
+            return Err(FsError::Other(format!("invalid name: {name:?}")));
+        }
+        let path = parent.join(name);
+        if path.exists() {
+            return Err(FsError::AlreadyExists(path));
+        }
+        std::fs::create_dir(&path).map_err(|e| map_err(e, &path))?;
+        Ok(path)
+    }
 }
 
 /// How many items are directly inside `dir` (not counting deeper levels).
@@ -102,5 +114,26 @@ mod tests {
         std::fs::write(dir.path().join("f"), "x").unwrap();
         let entries = LocalFs.list(dir.path()).unwrap();
         assert!(entries[0].modified.is_some());
+    }
+
+    #[test]
+    fn create_dir_and_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        let made = fs.create_dir(dir.path(), "New Folder").unwrap();
+        assert!(made.is_dir());
+
+        let entries = fs.list(dir.path()).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "New Folder");
+        assert!(entries[0].is_dir);
+
+        assert!(matches!(
+            fs.create_dir(dir.path(), "New Folder"),
+            Err(FsError::AlreadyExists(_))
+        ));
+
+        assert!(fs.create_dir(dir.path(), "").is_err());
+        assert!(fs.create_dir(dir.path(), "a/b").is_err());
     }
 }
