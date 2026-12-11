@@ -45,15 +45,28 @@ impl FileSystem for LocalFs {
     }
 
     fn create_dir(&self, parent: &Path, name: &str) -> Result<PathBuf, FsError> {
-        if name.is_empty() || name.contains('/') {
-            return Err(FsError::Other(format!("invalid name: {name:?}")));
-        }
+        check_name(name)?;
         let path = parent.join(name);
         if path.exists() {
             return Err(FsError::AlreadyExists(path));
         }
         std::fs::create_dir(&path).map_err(|e| map_err(e, &path))?;
         Ok(path)
+    }
+
+    fn rename(&self, path: &Path, new_name: &str) -> Result<PathBuf, FsError> {
+        check_name(new_name)?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| FsError::Other("can't rename the root folder".into()))?;
+        let target = parent.join(new_name);
+
+        if target.exists() {
+            return Err(FsError::AlreadyExists(target));
+        }
+
+        std::fs::rename(path, &target).map_err(|e| map_err(e, path))?;
+        Ok(target)
     }
 }
 
@@ -88,6 +101,13 @@ fn map_err(e: std::io::Error, path: &Path) -> FsError {
         ErrorKind::PermissionDenied => FsError::PermissionDenied(path.to_path_buf()),
         _ => FsError::Other(e.to_string()),
     }
+}
+
+fn check_name(name: &str) -> Result<(), FsError> {
+    if name.is_empty() || name.contains('/') {
+        return Err(FsError::Other(format!("invalid name: {name:?}")));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -135,5 +155,31 @@ mod tests {
 
         assert!(fs.create_dir(dir.path(), "").is_err());
         assert!(fs.create_dir(dir.path(), "a/b").is_err());
+    }
+    #[test]
+    fn rename_rejects_existing_and_slash() {
+        let dir = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+        std::fs::write(dir.path().join("b.txt"), "y").unwrap();
+
+        // Normal rename works.
+        let new = fs.rename(&dir.path().join("a.txt"), "c.txt").unwrap();
+        assert_eq!(new, dir.path().join("c.txt"));
+        assert!(!dir.path().join("a.txt").exists());
+
+        // Renaming onto an existing name is refused, nothing is lost.
+        assert!(matches!(
+            fs.rename(&new, "b.txt"),
+            Err(FsError::AlreadyExists(_))
+        ));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("b.txt")).unwrap(),
+            "y"
+        );
+
+        // Bad names.
+        assert!(fs.rename(&new, "x/y").is_err());
+        assert!(fs.rename(&new, "").is_err());
     }
 }
