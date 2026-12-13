@@ -68,6 +68,10 @@ impl FileSystem for LocalFs {
         std::fs::rename(path, &target).map_err(|e| map_err(e, path))?;
         Ok(target)
     }
+
+    fn trash(&self, path: &Path) -> Result<(), FsError> {
+        trash::delete(path).map_err(|e| FsError::Other(e.to_string()))
+    }
 }
 
 /// How many items are directly inside `dir` (not counting deeper levels).
@@ -181,5 +185,12 @@ mod tests {
         // Bad names.
         assert!(fs.rename(&new, "x/y").is_err());
         assert!(fs.rename(&new, "").is_err());
+    }
+
+    #[test]
+    fn trash_missing_file_is_an_error_not_a_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        assert!(fs.trash(&dir.path().join("nope.txt")).is_err());
     }
 }

@@ -23,4 +23,5 @@ pub trait FileSystem: Send + Sync {
     fn open(&self, path: &Path) -> Result<(), FsError>;
     fn create_dir(&self, parent: &Path, name: &str) -> Result<PathBuf, FsError>;
     fn rename(&self, path: &Path, new_name: &str) -> Result<PathBuf, FsError>;
+    fn trash(&self, path: &Path) -> Result<(), FsError>;
 }
