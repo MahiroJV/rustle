@@ -24,4 +24,7 @@ pub trait FileSystem: Send + Sync {
     fn create_dir(&self, parent: &Path, name: &str) -> Result<PathBuf, FsError>;
     fn rename(&self, path: &Path, new_name: &str) -> Result<PathBuf, FsError>;
     fn trash(&self, path: &Path) -> Result<(), FsError>;
+    /// Copy a file or folder into `dest_dir`. Never overwrites: if the name
+    /// is taken, the copy gets "name (2)". Returns the new path.
+    fn copy(&self, src: &Path, dest_dir: &Path) -> Result<PathBuf, FsError>;
 }

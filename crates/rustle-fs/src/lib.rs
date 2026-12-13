@@ -4,7 +4,7 @@ use std::fs::{DirEntry, Metadata};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use rustle_core::{Entry, FileSystem, FsError};
+use rustle_core::{Entry, FileSystem, FsError, unique_name};
 
 pub mod places;
 mod settings_store;
@@ -72,6 +72,31 @@ impl FileSystem for LocalFs {
     fn trash(&self, path: &Path) -> Result<(), FsError> {
         trash::delete(path).map_err(|e| FsError::Other(e.to_string()))
     }
+
+    fn copy(&self, src: &Path, dest_dir: &Path) -> Result<PathBuf, FsError> {
+        if dest_dir.starts_with(src) {
+            return Err(FsError::Other("can't copy a folder into itself".into()));
+        }
+        let name = src
+            .file_name()
+            .ok_or_else(|| FsError::Other("can't copy the root folder".into()))?;
+        let target = unique_name(dest_dir, &name.to_string_lossy(), |p| p.exists());
+        copy_recursive(src, &target).map_err(|e| map_err(e, src))?;
+        Ok(target)
+    }
+}
+
+fn copy_recursive(src: &Path, dest: &Path) -> std::io::Result<()> {
+    if std::fs::symlink_metadata(src)?.is_dir() {
+        std::fs::create_dir(dest)?;
+        for item in std::fs::read_dir(src)? {
+            let item = item?;
+            copy_recursive(&item.path(), &dest.join(item.file_name()))?;
+        }
+    } else {
+        std::fs::copy(src, dest)?;
+    }
+    Ok(())
 }
 
 /// How many items are directly inside `dir` (not counting deeper levels).
@@ -192,5 +217,42 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let fs = LocalFs;
         assert!(fs.trash(&dir.path().join("nope.txt")).is_err());
+    }
+
+    #[test]
+    fn paste_into_same_dir_never_overwrites() {
+        let dir = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        let f = dir.path().join("f.txt");
+        std::fs::write(&f, "hello").unwrap();
+
+        let copy = fs.copy(&f, dir.path()).unwrap();
+        assert_eq!(copy, dir.path().join("f (2).txt"));
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "hello");
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "hello");
+    }
+
+    #[test]
+    fn copy_folder_is_recursive() {
+        let d = tempfile::tempdir().unwrap();
+        let e = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        std::fs::create_dir_all(d.path().join("x/y")).unwrap();
+        std::fs::write(d.path().join("x/y/z.txt"), "deep").unwrap();
+
+        fs.copy(&d.path().join("x"), e.path()).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(e.path().join("x/y/z.txt")).unwrap(),
+            "deep"
+        );
+    }
+
+    #[test]
+    fn copy_into_itself_is_rejected() {
+        let d = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        let x = d.path().join("x");
+        std::fs::create_dir_all(x.join("sub")).unwrap();
+        assert!(fs.copy(&x, &x.join("sub")).is_err());
     }
 }
