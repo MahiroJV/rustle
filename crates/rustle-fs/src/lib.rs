@@ -84,6 +84,39 @@ impl FileSystem for LocalFs {
         copy_recursive(src, &target).map_err(|e| map_err(e, src))?;
         Ok(target)
     }
+
+    fn move_to(&self, src: &Path, dest_dir: &Path) -> Result<PathBuf, FsError> {
+        if dest_dir.starts_with(src) {
+            return Err(FsError::Other("can't move a folder into itself".into()));
+        }
+
+        if src.parent() == Some(dest_dir) {
+            return Ok(src.to_path_buf());
+        }
+
+        let name = src
+            .file_name()
+            .ok_or_else(|| FsError::Other("can't move to root folder".into()))?;
+
+        let target = unique_name(dest_dir, &name.to_string_lossy(), |p| p.exists());
+
+        match std::fs::rename(src, &target) {
+            Ok(()) => {}
+            Err(e) if e.kind() == ErrorKind::CrossesDevices => {
+                copy_recursive(src, &target).map_err(|e| map_err(e, src))?;
+                let is_dir = std::fs::symlink_metadata(src)
+                    .map_err(|e| map_err(e, src))?
+                    .is_dir();
+                if is_dir {
+                    std::fs::remove_dir_all(src).map_err(|e| map_err(e, src))?;
+                } else {
+                    std::fs::remove_file(src).map_err(|e| map_err(e, src))?;
+                }
+            }
+            Err(e) => return Err(map_err(e, src)),
+        }
+        Ok(target)
+    }
 }
 
 fn copy_recursive(src: &Path, dest: &Path) -> std::io::Result<()> {
@@ -254,5 +287,30 @@ mod tests {
         let x = d.path().join("x");
         std::fs::create_dir_all(x.join("sub")).unwrap();
         assert!(fs.copy(&x, &x.join("sub")).is_err());
+    }
+
+    #[test]
+    fn move_into_own_child_is_rejected() {
+        let d = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        let x = d.path().join("x");
+        std::fs::create_dir_all(x.join("sub")).unwrap();
+        assert!(fs.move_to(&x, &x.join("sub")).is_err());
+        assert!(x.exists());
+    }
+
+    #[test]
+    fn move_file_to_other_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let fs = LocalFs;
+        std::fs::write(d.path().join("a.txt"), "hi").unwrap();
+        std::fs::create_dir(d.path().join("box")).unwrap();
+
+        let new = fs
+            .move_to(&d.path().join("a.txt"), &d.path().join("box"))
+            .unwrap();
+        assert_eq!(new, d.path().join("box/a.txt"));
+        assert!(!d.path().join("a.txt").exists());
+        assert_eq!(std::fs::read_to_string(new).unwrap(), "hi");
     }
 }

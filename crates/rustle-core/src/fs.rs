@@ -27,4 +27,5 @@ pub trait FileSystem: Send + Sync {
     /// Copy a file or folder into `dest_dir`. Never overwrites: if the name
     /// is taken, the copy gets "name (2)". Returns the new path.
     fn copy(&self, src: &Path, dest_dir: &Path) -> Result<PathBuf, FsError>;
+    fn move_to(&self, src: &Path, dest_dir: &Path) -> Result<PathBuf, FsError>;
 }
