@@ -313,4 +313,30 @@ mod tests {
         assert!(!d.path().join("a.txt").exists());
         assert_eq!(std::fs::read_to_string(new).unwrap(), "hi");
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn broken_symlink_is_listed_as_file() {
+        let d = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink("/no/such/file", d.path().join("broken")).unwrap();
+
+        let entries = LocalFs.list(d.path()).unwrap();
+        assert_eq!(entries.len(), 1);
+        // ✍️ your line: check that entries[0] is NOT a folder
+        assert!(!entries[0].is_dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn list_unreadable_dir_is_permission_denied() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let locked = d.path().join("locked");
+        std::fs::create_dir(&locked).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        let result = LocalFs.list(&locked);
+        // ✍️ your line: check that result is Err(FsError::PermissionDenied(_))
+        assert!(matches!(result, Err(FsError::PermissionDenied(_))));
+    }
 }
