@@ -1,6 +1,7 @@
 //! rustle — a lightweight file manager built with iced.
 
 mod app;
+mod context_menu;
 mod dates;
 mod file_list;
 mod home_page;
