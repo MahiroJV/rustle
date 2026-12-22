@@ -4,7 +4,13 @@
 
 use std::path::PathBuf;
 
+use iced::widget::{button, column, container, text};
+use iced::{Element, Fill};
 
+use crate::message::Message;
+use crate::theme::{Colors, popup, row_button};
+
+pub const WIDTH: f32 = 220.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Target {
@@ -15,7 +21,7 @@ pub enum Target {
     CloudAccount(String),
 }
 
-//One time in menu
+//One item in the menu
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
     Open,
@@ -60,6 +66,44 @@ pub fn actions_for(target: &Target, can_paste: bool) -> Vec<MenuAction> {
         Target::Favorite(_) => vec![OpenInNewTab, RemoveFavorite],
         Target::CloudAccount(_) => vec![OpenInNewTab, Disconnect],
     }
+}
+
+fn label(action: MenuAction) -> &'static str {
+    use MenuAction::*;
+    match action {
+        Open => "Open",
+        OpenInNewTab => "Open in new tab",
+        Cut => "Cut",
+        Copy => "Copy",
+        Paste => "Paste",
+        Rename => "Rename",
+        Trash => "Trash",
+        CopyPath => "Copy path",
+        NewFolder => "New folder",
+        Refresh => "Refresh",
+        ToggleHidden => "Toggle hidden",
+        AddFavorite => "Add favorite",
+        RemoveFavorite => "Remove favorite",
+        Disconnect => "Disconnect",
+    }
+}
+
+/// The menu box: one button per action, top to bottom.
+pub fn view<'a>(target: &Target, can_paste: bool, c: Colors) -> Element<'a, Message> {
+    let mut items = column![].spacing(2);
+    for action in actions_for(target, can_paste) {
+        let item = button(text(label(action)).size(13))
+            .width(Fill)
+            .padding([6, 12])
+            .style(row_button(c))
+            .on_press(Message::Menu(action));
+        items = items.push(item);
+    }
+    container(items)
+        .padding(6)
+        .width(WIDTH)
+        .style(popup(c))
+        .into()
 }
 
 #[cfg(test)]

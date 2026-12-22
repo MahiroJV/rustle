@@ -42,6 +42,9 @@ pub fn on_event(event: Event, status: event::Status, _window: window::Id) -> Opt
             };
             (y != 0.0).then_some(Message::Wheel(y))
         }
+        Event::Mouse(mouse::Event::CursorMoved { position }) => {
+            Some(Message::CursorMoved(position))
+        }
         _ => None,
     }
 }

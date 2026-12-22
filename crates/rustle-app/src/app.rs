@@ -5,12 +5,15 @@ use std::sync::Arc;
 
 use iced::keyboard::Modifiers;
 use iced::widget::scrollable::{AbsoluteOffset, RelativeOffset};
-use iced::widget::{button, column, container, image, mouse_area, opaque, row, space, stack, text};
-use iced::{Element, Fill, Subscription, Task, Theme};
+use iced::widget::{
+    button, column, container, image, mouse_area, opaque, pin, row, space, stack, text,
+};
+use iced::{Element, Fill, Point, Subscription, Task, Theme};
 use rustle_core::{Entry, FileSystem, Layout, Settings, sort_entries, sort_entries_by};
 use rustle_fs::LocalFs;
 use rustle_fs::places::{self, Drive, Place};
 
+use crate::context_menu::{self, Target};
 use crate::file_list::LIST_ID;
 use crate::icons::{self, Ui};
 use crate::keybinds;
@@ -58,6 +61,9 @@ pub struct App {
     drives: Vec<Drive>,
     sidebar: Sidebar,
     error: Option<String>,
+    cursor: Point,
+    /// The open right-click menu: what was clicked, and where.
+    menu: Option<(Target, Point)>,
 }
 
 impl App {
@@ -82,6 +88,8 @@ impl App {
             drives: Vec::new(),
             sidebar: Sidebar::default(),
             error: None,
+            cursor: Point::ORIGIN,
+            menu: None,
         };
         let task = Task::batch([app.load(0, home, Nav::Reload), load_places()]);
         (app, task)
@@ -618,6 +626,7 @@ impl App {
             Message::Escape => {
                 self.editing_location = false;
                 self.view_menu_open = false;
+                self.menu = None;
             }
 
             // ---- tabs ----
@@ -636,6 +645,7 @@ impl App {
                 self.editing_location = false;
                 return self.load(id, dir, Nav::Reload);
             }
+
             Message::CloseTab(id) => self.close_tab(id),
             Message::CloseActiveTab => self.close_tab(self.tab().id),
             Message::SelectTab(index) => {
@@ -657,6 +667,14 @@ impl App {
             Message::PrevTab => {
                 self.active = (self.active + self.tabs.len() - 1) % self.tabs.len();
                 return Task::batch([self.reveal_current(), self.restore_scroll()]);
+            }
+
+            //---- right-click menu ----
+            Message::CursorMoved(position) => self.cursor = position,
+            Message::OpenMenu(target) => self.menu = Some((target, self.cursor)),
+            Message::CloseMenu => self.menu = None,
+            Message::Menu(_action) => {
+                self.menu = None;
             }
 
             // ---- settings ----
@@ -702,7 +720,7 @@ impl App {
 
         let main: Element<'_, Message> = match self.page {
             Page::Files if tab.home_page => home_page::view(&self.places, &self.drives, c),
-            Page::Files => file_list::view(
+            Page::Files => mouse_area(file_list::view(
                 &tab.entries,
                 self.settings.show_hidden,
                 self.settings.view,
@@ -710,7 +728,9 @@ impl App {
                 &self.thumbs,
                 tab.scroll_y,
                 c,
-            ),
+            ))
+            .on_right_press(Message::OpenMenu(Target::Empty))
+            .into(),
             Page::Settings => settings_page::view(&self.settings, self.started_transparent, c),
         };
 
@@ -735,6 +755,16 @@ impl App {
         ]
         .spacing(8)
         .padding(8);
+
+        if let Some((target, at)) = &self.menu {
+            let backdrop = mouse_area(space().width(Fill).height(Fill))
+                .on_press(Message::CloseMenu)
+                .on_right_press(Message::CloseMenu);
+            let menu = pin(opaque(context_menu::view(target, false, c)))
+                .x(at.x)
+                .y(at.y);
+            return stack![base, backdrop, menu].into();
+        }
 
         if !self.view_menu_open {
             return base.into();

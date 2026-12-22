@@ -6,7 +6,9 @@ use iced::keyboard::Modifiers;
 use rustle_core::{Entry, IconSize, Layout, SortKey, ThemeChoice};
 use rustle_fs::places::{Drive, Place};
 
+use crate::context_menu::{MenuAction, Target};
 use crate::sidebar::Section;
+use iced::Point;
 
 /// Why a folder is being loaded. It decides what happens to the history
 /// once the load succeeds (a failed load never touches the history).
@@ -121,4 +123,13 @@ pub enum Message {
     /// Write settings to disk (after a change, or when the slider is released).
     SaveSettings,
     SettingsSaved(Result<(), String>),
+    //Right-click menu
+    /// The mouse moved; where it is now, in window pixels.
+    CursorMoved(Point),
+    /// Right-click on something: open the menu at the cursor.
+    OpenMenu(Target),
+    /// Esc, or a click outside the menu.
+    CloseMenu,
+    /// An item in the menu was clicked.
+    Menu(MenuAction),
 }

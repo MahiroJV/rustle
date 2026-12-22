@@ -194,6 +194,25 @@ pub fn panel(color: Color) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
+/// A floating box on top of everything (View menu, right-click menu).
+/// Always solid, even when the window is see-through, so it stays readable.
+pub fn popup(c: Colors) -> impl Fn(&Theme) -> container::Style {
+    move |_theme| container::Style {
+        background: Some(Color { a: 1.0, ..c.raised }.into()),
+        border: Border {
+            radius: RADIUS.into(),
+            width: 1.0,
+            color: c.muted.scale_alpha(0.3),
+        },
+        shadow: iced::Shadow {
+            color: Color::BLACK.scale_alpha(0.35),
+            offset: iced::Vector::new(0.0, 6.0),
+            blur_radius: 18.0,
+        },
+        ..container::Style::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
