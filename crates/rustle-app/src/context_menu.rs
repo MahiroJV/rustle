@@ -8,7 +8,7 @@ use iced::widget::{button, column, container, text};
 use iced::{Element, Fill};
 
 use crate::message::Message;
-use crate::theme::{Colors, popup, row_button};
+use crate::theme::{Colors, popup, menu_item};
 
 pub const WIDTH: f32 = 220.0;
 
@@ -95,7 +95,7 @@ pub fn view<'a>(target: &Target, can_paste: bool, c: Colors) -> Element<'a, Mess
         let item = button(text(label(action)).size(13))
             .width(Fill)
             .padding([6, 12])
-            .style(row_button(c))
+            .style(menu_item(c))
             .on_press(Message::Menu(action));
         items = items.push(item);
     }

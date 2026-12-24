@@ -103,6 +103,25 @@ pub fn row_button(c: Colors) -> impl Fn(&Theme, button::Status) -> button::Style
     }
 }
 
+/// A button in a popup menu. Hover uses an orange tint, because the
+/// menu box itself is already `raised` (row_button's hover color).
+pub fn menu_item(c: Colors) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_theme, status| {
+        let background = match status {
+            button::Status::Hovered | button::Status::Pressed => {
+                Some(Background::Color(c.accent.scale_alpha(0.25)))
+            }
+            button::Status::Active | button::Status::Disabled => None,
+        };
+        button::Style {
+            background,
+            text_color: c.text,
+            border: Border::default().rounded(RADIUS),
+            ..button::Style::default()
+        }
+    }
+}
+
 /// A tab in the tab bar. The active tab is filled; the others are muted
 /// until hovered.
 pub fn tab_button(c: Colors, active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
