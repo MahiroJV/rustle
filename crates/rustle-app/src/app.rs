@@ -13,7 +13,7 @@ use rustle_core::{Entry, FileSystem, Layout, Settings, sort_entries, sort_entrie
 use rustle_fs::LocalFs;
 use rustle_fs::places::{self, Drive, Place};
 
-use crate::context_menu::{self, Target};
+use crate::context_menu::{self, MenuAction, Target};
 use crate::file_list::LIST_ID;
 use crate::icons::{self, Ui};
 use crate::keybinds;
@@ -673,8 +673,10 @@ impl App {
             Message::CursorMoved(position) => self.cursor = position,
             Message::OpenMenu(target) => self.menu = Some((target, self.cursor)),
             Message::CloseMenu => self.menu = None,
-            Message::Menu(_action) => {
-                self.menu = None;
+            Message::Menu(action) => {
+                if let Some((target, _)) = self.menu.take() {
+                    return self.run_menu(action, target);
+                }
             }
 
             // ---- settings ----
@@ -788,6 +790,22 @@ impl App {
         stack![base, backdrop, menu].into()
     }
 
+    /// Do what a right-click menu item says, for the thing that was clicked.
+    fn run_menu(&mut self, action: MenuAction, target: Target) -> Task<Message> {
+        match (action, target) {
+            (MenuAction::Open, Target::Folder(path)) => self.update(Message::Navigate(path)),
+            (MenuAction::Open, Target::File(path)) => self.update(Message::OpenFile(path)),
+            (MenuAction::OpenInNewTab, Target::Folder(path)) => {
+                self.update(Message::NewTab(Some(path)))
+            }
+            (MenuAction::Refresh, _) => self.update(Message::Refresh),
+            (MenuAction::ToggleHidden, _) => self.update(Message::ToggleHidden),
+            (MenuAction::CopyPath, Target::File(path) | Target::Folder(path)) => {
+                iced::clipboard::write(path.display().to_string())
+            }
+            _ => Task::none(),
+        }
+    }
     /// Browser-style tabs: each up to `TAB_MAX_WIDTH` wide (narrower when
     /// there are many), with the + button right after the last tab.
     fn tab_bar(&self, c: Colors) -> Element<'_, Message> {
