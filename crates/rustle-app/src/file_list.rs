@@ -6,13 +6,15 @@ use std::path::PathBuf;
 
 use iced::widget::text::Wrapping;
 use iced::widget::{
-    Column, button, column, container, image, responsive, row, scrollable, space, svg, text,
+    Column, button, column, container, image, mouse_area, responsive, row, scrollable, space, svg,
+    text,
 };
 use iced::{ContentFit, Element, Fill, Length};
 use rustle_core::{
     Entry, FileKind, IconSize, Layout, SortKey, ViewSettings, extension, file_kind, format_size,
 };
 
+use crate::context_menu::Target;
 use crate::dates::format_modified;
 use crate::icons;
 use crate::message::Message;
@@ -285,12 +287,14 @@ fn row_button_for<'a>(
     icon_px: f32,
     c: Colors,
 ) -> Element<'a, Message> {
-    button(line)
+    let row = button(line)
         .width(Fill)
         .height(row_height(icon_px))
         .padding([4, 12])
         .style(row_button(c))
-        .on_press(open_message(e))
+        .on_press(open_message(e));
+    mouse_area(row)
+        .on_right_press(Message::OpenMenu(menu_target(e)))
         .into()
 }
 
@@ -349,14 +353,14 @@ fn icons_grid<'a>(
                 ]
                 .spacing(6)
                 .align_x(iced::Center);
-                line = line.push(
-                    button(cell)
-                        .width(Fill)
-                        .height(cell_h)
-                        .padding(6)
-                        .style(row_button(c))
-                        .on_press(open_message(e)),
-                );
+                let cell = button(cell)
+                    .width(Fill)
+                    .height(cell_h)
+                    .padding(6)
+                    .style(row_button(c))
+                    .on_press(open_message(e));
+                line =
+                    line.push(mouse_area(cell).on_right_press(Message::OpenMenu(menu_target(e))));
             }
             line.into()
         })
@@ -367,6 +371,14 @@ fn icons_grid<'a>(
 /// How many grid cells of `cell_w` fit in `width` (at least 1).
 pub fn grid_columns(width: f32, cell_w: f32, gap: f32) -> usize {
     (((width + gap) / (cell_w + gap)).floor() as usize).max(1)
+}
+
+fn menu_target(e: &Entry) -> Target {
+    if e.is_dir {
+        Target::Folder(e.path.clone())
+    } else {
+        Target::File(e.path.clone())
+    }
 }
 
 #[cfg(test)]

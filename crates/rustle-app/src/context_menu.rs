@@ -8,7 +8,7 @@ use iced::widget::{button, column, container, text};
 use iced::{Element, Fill};
 
 use crate::message::Message;
-use crate::theme::{Colors, popup, menu_item};
+use crate::theme::{Colors, menu_item, popup};
 
 pub const WIDTH: f32 = 220.0;
 
